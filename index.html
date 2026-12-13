@@ -52,8 +52,8 @@
 
  <!-- NAVEGACIÓN INFERIOR FLOTANTE -->
  <nav class="fixed bottom-3 left-3 right-3 z-40 bg-slate-950/95 backdrop-blur-md border border-slate-800/80 p-2 max-w-md mx-auto rounded-2xl shadow-2xl">
-<div id="menu-mas" class="hidden absolute bottom-full mb-2 left-0 right-0 bg-slate-950/95 backdrop-blur-md border border-slate-800/80 rounded-2xl shadow-2xl p-2 grid grid-cols-4 gap-1 text-[11px] font-bold">
-<button id="btn-calc" onclick="cambiarPestana('calc')" class="px-1 py-2.5 rounded-xl text-center text-slate-300 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">🧮</span><span class="text-[10px]">Calc</span></button><button id="btn-docs" onclick="cambiarPestana('docs')" class="px-1 py-2.5 rounded-xl text-center text-slate-300 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">📄</span><span class="text-[10px]">Docs</span></button><button id="btn-feedback" onclick="cambiarPestana('feedback')" class="px-1 py-2.5 rounded-xl text-center text-slate-300 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">💬</span><span class="text-[10px]">Buzón</span></button><button id="btn-admin" onclick="cambiarPestana('admin')" class="px-1 py-2.5 rounded-xl text-center text-slate-300 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">⚙️</span><span class="text-[10px]">Admin</span></button>
+<div id="menu-mas" class="hidden absolute bottom-full mb-2 left-0 right-0 bg-slate-950/95 backdrop-blur-md border border-slate-800/80 rounded-2xl shadow-2xl p-2 grid grid-cols-3 gap-1 text-[11px] font-bold">
+<button id="btn-calc" onclick="cambiarPestana('calc')" class="px-1 py-2.5 rounded-xl text-center text-slate-300 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">🧮</span><span class="text-[10px]">Calc</span></button><button id="btn-docs" onclick="cambiarPestana('docs')" class="px-1 py-2.5 rounded-xl text-center text-slate-300 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">📄</span><span class="text-[10px]">Docs</span></button><button id="btn-feedback" onclick="cambiarPestana('feedback')" class="px-1 py-2.5 rounded-xl text-center text-slate-300 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">💬</span><span class="text-[10px]">Buzón</span></button><button id="btn-guia" onclick="abrirGuia()" class="px-1 py-2.5 rounded-xl text-center text-slate-300 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">❓</span><span class="text-[10px]">Cómo usar</span></button><button id="btn-nov" onclick="abrirNovedades()" class="px-1 py-2.5 rounded-xl text-center text-slate-300 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">🆕</span><span class="text-[10px]">Novedades</span></button><button id="btn-admin" onclick="cambiarPestana('admin')" class="px-1 py-2.5 rounded-xl text-center text-slate-300 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">⚙️</span><span class="text-[10px]">Admin</span></button>
 </div>
 <div class="grid grid-cols-5 gap-1 font-bold tracking-wide">
 <button id="btn-lista" onclick="cambiarPestana('lista')" class="px-1 py-2.5 rounded-xl text-center text-slate-400 hover:text-slate-200 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">🔍</span><span class="text-[10px]">Search</span></button><button id="btn-tools" onclick="cambiarPestana('tools')" class="px-1 py-2.5 rounded-xl text-center text-slate-400 hover:text-slate-200 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">🧰</span><span class="text-[10px]">Tools</span></button><button id="btn-ramps" onclick="cambiarPestana('ramps')" class="px-1 py-2.5 rounded-xl text-center text-slate-400 hover:text-slate-200 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">📋</span><span class="text-[10px]">Ramps</span></button><button id="btn-pins" onclick="cambiarPestana('pins')" class="px-1 py-2.5 rounded-xl text-center text-slate-400 hover:text-slate-200 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">🔌</span><span class="text-[10px]">Pin &amp; Socket</span></button><button id="btn-mas" onclick="toggleMas()" class="px-1 py-2.5 rounded-xl text-center text-slate-400 hover:text-slate-200 transition-all flex flex-col items-center justify-center space-y-1"><span class="text-sm leading-none">⋯</span><span class="text-[10px]">Más</span></button>
@@ -719,9 +719,79 @@
  const i = document.getElementById('buscador-pins'); if (i) i.placeholder = 'Ficha (NAS1387-4), Dxxxxx (D582) o P/N...';
  }
 
+
+ // ----- Avisos al abrir la web: guía «Cómo usar» (solo a quien entra por primera vez) y novedades
+ // NOVEDADES: el más nuevo primero; la fecha va como AAAA-MM-DD.
+ const NOVEDADES = [
+ { v: '2026-12-13', t: 'Buscador único en Pin & Socket y guía de uso', items: [
+ 'Un solo campo para buscar fichas (pines y sockets), conectores Dxxxxx (ej. D582) y P/N de conectores.',
+ 'Los resultados de conectores se pueden filtrar por flota: 737-800 o 737-10 / 8200.',
+ 'Nueva guía «❓ Cómo usar» en el menú Más, para saber dónde y cómo buscar cada cosa.'
+ ] },
+ { v: '2026-11-18', t: 'Calculadoras y conectores', items: [
+ 'Calc: nuevas calculadoras de Altimetría y Fire Circuit, con todos los valores editables.',
+ 'Pin & Socket: búsqueda de conectores por Dxxxxx para ver su P/N.'
+ ] },
+ { v: '2026-11-14', t: 'Buzón, menú y buscador', items: [
+ 'Buzón: ahora hay que escribir tu AMOS code para enviar un mensaje.',
+ 'Nuevo menú «Más» en la barra de abajo, con Calc, Docs, Buzón y Admin.',
+ 'Search y Tools: la búsqueda ignora guiones y tildes, acepta varias palabras, resalta lo encontrado y tiene botón ✕.'
+ ] }
+ ];
+ // GUIA: una línea por apartado [título, texto].
+ const GUIA = [
+ ['🔍 Search', 'Consumibles agrupados por sección. Escribe el nombre, el P/N o la sección (acepta varias palabras, sin guiones ni tildes: «o ring air»). Toca una sección para abrirla y la ✕ para borrar la búsqueda.'],
+ ['🧰 Tools', 'Herramientas y equipos de apoyo, con el mismo buscador.'],
+ ['📋 Ramps', 'Checklists de Ramps NG y MAX. Marca las casillas según avanzas (se guardan en tu móvil); «Reset Checklist» las borra todas.'],
+ ['🔌 Pin & Socket', 'Un solo campo para todo: el nombre de una ficha (ej. NAS1387-4), un conector Dxxxxx (ej. D582 o 582) para ver su P/N, diagrama y flota, o un P/N de conector para ver qué Dxxxxx lo usan.'],
+ ['⋯ Más', 'Calc (torque, altimetría y fire, con valores editables), Docs (documentos técnicos, solo para ver), Buzón (erratas y sugerencias: tu AMOS code es obligatorio), Novedades y Admin (solo administrador).'],
+ ['ℹ️ Importante', 'Es una herramienta de consulta: confirma siempre los datos con la documentación oficial.']
+ ];
+ let modalInfoAlCerrar = null;
+ function fechaNov(v) { return v.split('-').reverse().join('/'); }
+ function htmlNovedades(lista) {
+ return lista.map(n => '<div class="space-y-2"><div class="text-[10px] text-slate-500 font-bold">' + fechaNov(n.v) + '</div>' +
+ '<div class="text-xs font-bold text-white">' + esc(n.t) + '</div><ul class="space-y-1 text-xs text-slate-300 list-disc pl-4">' + n.items.map(i => '<li>' + esc(i) + '</li>').join('') + '</ul></div>').join('');
+ }
+ function htmlGuia() {
+ return GUIA.map(g => '<div class="space-y-1"><div class="text-xs font-bold text-white">' + esc(g[0]) + '</div><div class="text-xs text-slate-300 leading-relaxed">' + esc(g[1]) + '</div></div>').join('');
+ }
+ function mostrarModalInfo(titulo, cuerpo, alCerrar) {
+ let m = document.getElementById('modal-info');
+ if (!m) {
+ document.body.insertAdjacentHTML('beforeend', '<div id="modal-info" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">' +
+ '<div class="w-full max-w-md max-h-[80vh] overflow-y-auto bg-slate-900 border border-slate-700 rounded-2xl p-5 space-y-4 shadow-2xl">' +
+ '<h2 id="modal-info-titulo" class="text-sm font-black text-sky-400"></h2><div id="modal-info-cuerpo" class="space-y-4"></div>' +
+ '<button onclick="cerrarModalInfo()" class="w-full bg-sky-500 hover:bg-sky-600 text-white font-bold py-2.5 rounded-xl text-xs transition">Entendido</button></div></div>');
+ m = document.getElementById('modal-info');
+ m.addEventListener('click', ev => { if (ev.target === m) cerrarModalInfo(); });
+ }
+ document.getElementById('modal-info-titulo').innerText = titulo;
+ document.getElementById('modal-info-cuerpo').innerHTML = cuerpo;
+ modalInfoAlCerrar = alCerrar || null;
+ m.classList.remove('hidden');
+ }
+ function cerrarModalInfo() {
+ document.getElementById('modal-info').classList.add('hidden');
+ const f = modalInfoAlCerrar; modalInfoAlCerrar = null; if (f) f();
+ }
+ function marcarNovedadesVistas() { try { localStorage.setItem('novedades-visto', NOVEDADES[0].v); } catch (e) { } }
+ function marcarGuiaVista() { try { localStorage.setItem('guia-vista', '1'); } catch (e) { } }
+ function abrirNovedades() { document.getElementById('menu-mas').classList.add('hidden'); mostrarModalInfo('🆕 Novedades', htmlNovedades(NOVEDADES), marcarNovedadesVistas); }
+ function abrirGuia() { document.getElementById('menu-mas').classList.add('hidden'); mostrarModalInfo('❓ Cómo usar AvioTech', htmlGuia(), marcarGuiaVista); }
+ function mostrarAvisosAlAbrir() {
+ let visto = null, guia = null;
+ try { visto = localStorage.getItem('novedades-visto'); guia = localStorage.getItem('guia-vista'); } catch (e) { return; }
+ // Quien entra por primera vez ve la guía; quien ya usaba la web ve solo las novedades que no ha leído
+ if (!visto && !guia) { setTimeout(() => mostrarModalInfo('❓ Cómo usar AvioTech', htmlGuia(), () => { marcarGuiaVista(); marcarNovedadesVistas(); }), 700); return; }
+ const nuevas = visto ? NOVEDADES.filter(n => n.v > visto) : [];
+ if (nuevas.length) setTimeout(() => mostrarModalInfo('🆕 Novedades', htmlNovedades(nuevas), marcarNovedadesVistas), 700);
+ }
+
  function iniciarExtras() {
  montarCalculadoras();
  montarConectoresD();
+ mostrarAvisosAlAbrir();
  anadirLimpiar('buscador', filtrarYAgrupar); anadirLimpiar('buscador-tools', filtrarTools); anadirLimpiar('buscador-pins', buscarPinSocket);
  try { const f = document.getElementById('feed-amos'); if (f) f.value = localStorage.getItem('amos-code') || ''; } catch (e) { }
  }
