@@ -646,8 +646,82 @@
  renderAltimetria(); renderFire();
  }
 
+
+ // ----- Buscador unificado de Pin & Socket: fichas + conectores Dxxxxx + P/N (datos en conectores.json)
+ let CONECTORES = null, INDICE_D = {}, LISTA_PN = [], conectoresCargando = null, flotaD = 'todos', hayConectores = false;
+ function cargarConectores() {
+ if (CONECTORES) return Promise.resolve(CONECTORES);
+ if (!conectoresCargando) conectoresCargando = fetch('conectores.json').then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(j => {
+ INDICE_D = {}; LISTA_PN = [];
+ Object.keys(j.d).sort().forEach(k => {
+ const m = k.match(/^D(\d+)/); const n = m ? parseInt(m[1], 10) : -1; (INDICE_D[n] = INDICE_D[n] || []).push(k);
+ j.d[k].forEach(r => LISTA_PN.push([k, r, r[1].toLowerCase().replace(/[^a-z0-9]/g, '')]));
+ });
+ CONECTORES = j; return j;
+ }).catch(e => { conectoresCargando = null; throw e; });
+ return conectoresCargando;
+ }
+ function parseD(q) { const m = String(q || '').toUpperCase().replace(/\s+/g, '').match(/^D?0*(\d+)([A-Z]*)$/); return m ? { num: parseInt(m[1], 10), suf: m[2] } : null; }
+ function sufClave(k) { return k.replace(/^D\d+/, '').replace(/\s+/g, ''); }
+ function msgD(t) { return '<div class="text-center text-xs text-slate-500 py-6 px-4">' + t + '</div>'; }
+ function tituloD(t) { return '<div class="text-[10px] font-bold text-slate-400 uppercase tracking-wide px-1">' + t + '</div>'; }
+ function filaD(k, r) {
+ return '<div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-3">' +
+ '<div class="min-w-0"><div class="text-xs"><b class="text-sky-400">' + esc(k) + '</b></div>' +
+ '<div class="text-[10px] text-slate-500">Diagrama ' + esc(r[2]) + ' · ' + esc(CONECTORES.f[r[0]]) + '</div></div>' +
+ '<code class="text-amber-400 font-mono text-xs font-bold text-right break-all">' + esc(r[1]) + '</code></div>';
+ }
+ function visibleFlota(r) { return flotaD === 'todos' || r[0] === 2 || r[0] === flotaD; }
+ function chipsFlota() {
+ return '<div class="flex flex-wrap gap-2 text-[11px] font-bold">' + [['todos', 'Todos'], [0, '737-800 · QUIP130'], [1, '737-10 / 8200 · QUIP042']].map(x =>
+ '<button onclick="fijarFlotaD(' + (x[0] === 'todos' ? "'todos'" : x[0]) + ')" class="px-3 py-1.5 rounded-xl border ' + (String(x[0]) === String(flotaD) ? 'bg-sky-500/20 text-sky-300 border-sky-500/40' : 'bg-slate-900 text-slate-400 border-slate-800') + '">' + x[1] + '</button>').join('') + '</div>';
+ }
+ function fijarFlotaD(f) { flotaD = f; actualizarConectores(); }
+ function usarD(n) { document.getElementById('buscador-pins').value = 'D' + String(n).padStart(5, '0'); buscarPinSocket(); }
+ function actualizarConectores() {
+ const ad = document.getElementById('resultados-d'), apn = document.getElementById('resultados-pn'), inp = document.getElementById('buscador-pins');
+ if (!ad || !apn || !inp) return;
+ const q = inp.value.trim(), d = parseD(q), nq = q.toLowerCase().replace(/[^a-z0-9]/g, '');
+ ad.innerHTML = ''; apn.innerHTML = ''; hayConectores = false;
+ if (!q || (!d && nq.length < 4)) return;
+ const destino = d ? ad : apn;
+ if (!CONECTORES) {
+ destino.innerHTML = msgD('Cargando conectores…');
+ cargarConectores().then(actualizarConectores).catch(() => { destino.innerHTML = msgD('No se pudo cargar la lista de conectores (conectores.json). Comprueba la conexión.'); });
+ return;
+ }
+ if (d) {
+ const claves = (INDICE_D[d.num] || []).filter(k => sufClave(k).startsWith(d.suf)).sort();
+ const filas = [];
+ claves.forEach(k => CONECTORES.d[k].forEach(r => { if (visibleFlota(r)) filas.push([k, r]); }));
+ if (claves.length) {
+ hayConectores = true;
+ ad.innerHTML = tituloD('🔎 Conector ' + esc('D' + String(d.num).padStart(5, '0') + d.suf)) + chipsFlota() +
+ (filas.length ? filas.map(x => filaD(x[0], x[1])).join('') : msgD('No hay datos de este conector en la flota elegida. Prueba con "Todos".'));
+ } else {
+ const sug = Object.keys(INDICE_D).map(Number).filter(n => n >= 0 && String(n).startsWith(String(d.num))).sort((a, b) => a - b).slice(0, 12);
+ if (sug.length) ad.innerHTML = tituloD('🔎 Conectores Dxxxxx parecidos') + '<div class="flex flex-wrap gap-2">' + sug.map(n => '<button onclick="usarD(' + n + ')" class="bg-sky-500/20 text-sky-400 border border-sky-500/30 px-3 py-1.5 rounded-xl text-xs font-bold">D' + String(n).padStart(5, '0') + '</button>').join('') + '</div>';
+ }
+ } else {
+ const filas = LISTA_PN.filter(x => visibleFlota(x[1]) && x[2].includes(nq));
+ if (filas.length) {
+ hayConectores = true;
+ apn.innerHTML = tituloD('🔎 Conectores con el P/N ' + esc(q) + ' (' + filas.length + ')') + chipsFlota() + filas.slice(0, 15).map(x => filaD(x[0], x[1])).join('') +
+ (filas.length > 15 ? '<div class="text-[10px] text-slate-500 text-center">Se muestran 15 de ' + filas.length + ': escribe más del P/N para afinar.</div>' : '');
+ }
+ }
+ if (hayConectores) document.querySelectorAll('#contenedor-pins .msg-ficha').forEach(e => e.remove());
+ }
+ function montarConectoresD() {
+ const c = document.getElementById('contenedor-pins'); if (!c || document.getElementById('resultados-d')) return;
+ c.insertAdjacentHTML('beforebegin', '<div id="resultados-d" class="space-y-2"></div>');
+ c.insertAdjacentHTML('afterend', '<div id="resultados-pn" class="space-y-2"></div>');
+ const i = document.getElementById('buscador-pins'); if (i) i.placeholder = 'Ficha (NAS1387-4), Dxxxxx (D582) o P/N...';
+ }
+
  function iniciarExtras() {
  montarCalculadoras();
+ montarConectoresD();
  anadirLimpiar('buscador', filtrarYAgrupar); anadirLimpiar('buscador-tools', filtrarTools); anadirLimpiar('buscador-pins', buscarPinSocket);
  try { const f = document.getElementById('feed-amos'); if (f) f.value = localStorage.getItem('amos-code') || ''; } catch (e) { }
  }
@@ -669,7 +743,7 @@
  if (target === 'lista') filtrarYAgrupar();
  if (target === 'tools') filtrarTools();
  if (target === 'ramps') cargarEstadoChecks();
- if (target === 'pins') buscarPinSocket();
+ if (target === 'pins') { cargarConectores().catch(() => { }); buscarPinSocket(); }
  if (target === 'docs') renderizarSelectorDocumentos();
  if (target === 'admin') { evaluarAuthUI(); renderizarFeedbackAdmin(); renderizarAdminGestion(); renderizarDocsAdmin(); renderizarAuditoriaAdmin(); renderizarSeccionesAdmin(); actualizarSelectSecciones(); renderizarRampsAdmin(); }
  }
@@ -946,6 +1020,7 @@
 
  // Espera 0,3 s tras la última tecla antes de consultar (evita una consulta por letra)
  function buscarPinSocket() {
+ actualizarConectores();
  clearTimeout(pinsTimer);
  pinsTimer = setTimeout(ejecutarBusquedaPins, 300);
  }
@@ -958,7 +1033,7 @@
  const miPeticion = ++pinsPeticion;
 
  // Con menos de 3 caracteres no se muestra nada: solo el campo de búsqueda
- if (q.length < 3) { contenedor.innerHTML = '<div class="text-center text-xs text-slate-500 py-10">Escribe al menos 3 caracteres del nombre de la ficha<br>(ej. NAS1387-4).</div>'; return; }
+ if (q.length < 3) { contenedor.innerHTML = hayConectores ? '' : '<div class="msg-ficha text-center text-xs text-slate-500 py-10 px-4">' + (q ? 'Escribe al menos 3 caracteres.' : 'Escribe el nombre de una ficha (ej. NAS1387-4), un conector Dxxxxx (ej. D582) o un P/N de conector.') + '</div>'; return; }
 
  // Busca las fichas cuyo nombre EMPIEZA por lo escrito (el nombre completo siempre aparece)
  const { data, error } = await _supabase
@@ -977,7 +1052,7 @@
  return;
  }
  if (!data || data.length === 0) {
- contenedor.innerHTML = '<div class="text-center text-xs text-slate-500 py-12">No se encontró ningún resultado.</div>';
+ contenedor.innerHTML = hayConectores ? '' : '<div class="msg-ficha text-center text-xs text-slate-500 py-12">No se encontró ningún resultado.</div>';
  return;
  }
 
