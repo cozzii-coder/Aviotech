@@ -270,6 +270,25 @@
  <div id="lista-docs-admin" class="space-y-2 max-h-40 overflow-y-auto pr-1 text-xs mt-2"></div>
  </div>
 
+ <!-- FICHAS PIN & SOCKET -->
+ <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
+ <h3 id="ficha-form-title" class="font-bold text-emerald-400 text-xs">📌 Fichas Pin &amp; Socket</h3>
+ <input type="text" id="ficha-buscar" oninput="buscarFichaAdmin()" autocomplete="off" placeholder="Buscar una ficha para editarla o borrarla..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
+ <div id="ficha-resultados" class="space-y-2 text-xs"></div>
+ <div class="border-t border-slate-800 pt-3 space-y-2">
+ <input type="text" id="ficha-pn" maxlength="100" autocomplete="off" autocapitalize="characters" oninput="this.value = this.value.toUpperCase()" onfocus="cargarSugerenciasFichas()" placeholder="Nombre de la ficha (ej. NAS1387-4)" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
+ <input type="text" id="ficha-cat" list="dl-fichas-cat" maxlength="60" autocomplete="off" placeholder="Categoría (ej. Pin, Socket...)" class="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white">
+ <datalist id="dl-fichas-cat"></datalist><datalist id="dl-fichas-campos"></datalist>
+ <div class="text-[10px] font-bold text-slate-400">Campos de la ficha</div>
+ <div id="ficha-campos" class="space-y-2"></div>
+ <button type="button" onclick="anadirCampoFicha()" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2 rounded-xl text-xs transition">➕ Añadir campo</button>
+ <div class="flex gap-2">
+ <button type="button" onclick="guardarFicha()" class="flex-1 bg-emerald-500 hover:bg-emerald-600 text-slate-950 font-bold py-2 rounded-xl text-xs transition">Guardar ficha</button>
+ <button type="button" id="ficha-cancelar" onclick="reiniciarFormFicha()" class="hidden bg-slate-800 text-slate-300 px-3 rounded-xl text-xs">Cancelar</button>
+ </div>
+ </div>
+ </div>
+
  <!-- AMOS CODES -->
  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
  <h3 id="amos-form-title" class="font-bold text-emerald-400 text-xs">👥 Gestionar AMOS codes</h3>
@@ -788,9 +807,92 @@
  if (nuevas.length) setTimeout(() => mostrarModalInfo('🆕 Novedades', htmlNovedades(nuevas), marcarNovedadesVistas), 700);
  }
 
+
+ // ----- Admin: fichas de Pin & Socket (crear, editar y borrar desde la web)
+ let fichaEditando = null, fichasAdminRes = [], fichasSugeridas = false, fichaTimer = null;
+ const CLS_FICHA_INP = 'w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white';
+ function filaCampoFicha(lab, val) {
+ const d = document.createElement('div'); d.className = 'grid grid-cols-[1fr_1fr_auto] gap-2';
+ d.innerHTML = '<input type="text" list="dl-fichas-campos" maxlength="60" placeholder="Campo (ej. Basic Tool)" class="' + CLS_FICHA_INP + '"><input type="text" maxlength="200" placeholder="Valor" class="' + CLS_FICHA_INP + '"><button type="button" aria-label="Quitar campo" class="bg-rose-500/20 text-rose-400 px-3 rounded-lg">✕</button>';
+ const ins = d.querySelectorAll('input'); ins[0].value = lab || ''; ins[1].value = val || '';
+ d.querySelector('button').onclick = () => d.remove();
+ return d;
+ }
+ function anadirCampoFicha(lab, val) { const c = document.getElementById('ficha-campos'); if (c) c.appendChild(filaCampoFicha(lab, val)); }
+ function reiniciarFormFicha() {
+ fichaEditando = null;
+ const pn = document.getElementById('ficha-pn'); if (!pn) return;
+ pn.value = ''; document.getElementById('ficha-cat').value = '';
+ const c = document.getElementById('ficha-campos'); c.innerHTML = ''; anadirCampoFicha(); anadirCampoFicha();
+ document.getElementById('ficha-cancelar').classList.add('hidden');
+ document.getElementById('ficha-form-title').innerText = '📌 Fichas Pin & Socket';
+ }
+ async function cargarSugerenciasFichas() {
+ if (fichasSugeridas || !autenticado) return; fichasSugeridas = true;
+ const r = await _supabase.from('pins_sockets').select('categoria,datos').limit(1000);
+ if (r.error || !r.data) { fichasSugeridas = false; return; }
+ const cats = [...new Set(r.data.map(x => (x.categoria || '').trim()).filter(Boolean))].sort();
+ const cuenta = {}; r.data.forEach(x => leerCamposPin(x.datos).forEach(c => { const k = String(c[0]).trim(); if (k) cuenta[k] = (cuenta[k] || 0) + 1; }));
+ const campos = Object.keys(cuenta).sort((a, b) => cuenta[b] - cuenta[a]).slice(0, 40);
+ document.getElementById('dl-fichas-cat').innerHTML = cats.map(c => '<option value="' + esc(c) + '">').join('');
+ document.getElementById('dl-fichas-campos').innerHTML = campos.map(c => '<option value="' + esc(c) + '">').join('');
+ }
+ function buscarFichaAdmin() { clearTimeout(fichaTimer); fichaTimer = setTimeout(ejecutarBuscarFichaAdmin, 300); }
+ async function ejecutarBuscarFichaAdmin() {
+ const out = document.getElementById('ficha-resultados'); if (!out) return;
+ const q = normalizarPN(document.getElementById('ficha-buscar').value);
+ if (!autenticado || q.length < 2) { fichasAdminRes = []; out.innerHTML = ''; return; }
+ const r = await _supabase.from('pins_sockets').select('id,pn,categoria,datos').like('pn_norm', q + '%').order('pn_norm').limit(10);
+ if (r.error) { out.innerHTML = '<div class="text-rose-400">Error al buscar: ' + esc(r.error.message) + '</div>'; return; }
+ fichasAdminRes = r.data || [];
+ out.innerHTML = fichasAdminRes.length ? fichasAdminRes.map((f, i) => '<div class="bg-slate-950 p-2 rounded-xl border border-slate-800 flex justify-between items-center gap-2"><span class="truncate"><b class="text-sky-400">' + esc(f.pn) + '</b> <span class="text-slate-500">' + esc(f.categoria || '') + '</span></span>' +
+ '<span class="flex gap-1 shrink-0"><button data-accion="editar-ficha" data-i="' + i + '" class="bg-sky-500/20 text-sky-400 px-2 py-1 rounded-lg">✏️</button><button data-accion="borrar-ficha" data-i="' + i + '" class="bg-rose-500/20 text-rose-400 px-2 py-1 rounded-lg">🗑️</button></span></div>').join('')
+ : '<div class="text-slate-500">No hay fichas que empiecen por ese nombre.</div>';
+ }
+ function editarFicha(i) {
+ const f = fichasAdminRes[i]; if (!f) return;
+ reiniciarFormFicha(); fichaEditando = f.id;
+ document.getElementById('ficha-pn').value = f.pn || ''; document.getElementById('ficha-cat').value = f.categoria || '';
+ const c = document.getElementById('ficha-campos'); c.innerHTML = '';
+ const campos = leerCamposPin(f.datos); (campos.length ? campos : [['', '']]).forEach(x => anadirCampoFicha(x[0], x[1]));
+ document.getElementById('ficha-cancelar').classList.remove('hidden');
+ document.getElementById('ficha-form-title').innerText = '✏️ Editando ficha: ' + (f.pn || '');
+ document.getElementById('ficha-pn').scrollIntoView({ behavior: 'smooth', block: 'center' });
+ }
+ async function guardarFicha() {
+ if (!autenticado) return;
+ const pn = document.getElementById('ficha-pn').value.trim().toUpperCase(), cat = document.getElementById('ficha-cat').value.trim();
+ const campos = [...document.querySelectorAll('#ficha-campos > div')].map(d => { const v = d.querySelectorAll('input'); return [v[0].value.trim(), v[1].value.trim()]; }).filter(c => c[0] && c[1]);
+ const norm = normalizarPN(pn);
+ if (!norm) { alert("Escribe el nombre de la ficha (con letras o números)."); return; }
+ if (!campos.length) { alert("Añade al menos un campo con su valor."); return; }
+ let qd = _supabase.from('pins_sockets').select('id').eq('pn_norm', norm); if (fichaEditando !== null) qd = qd.neq('id', fichaEditando);
+ const dup = await qd.limit(1);
+ if (dup.error) { alert("Error al comprobar la ficha: " + dup.error.message); return; }
+ if (dup.data && dup.data.length) { alert("Ya existe una ficha con ese nombre. Búscala arriba y pulsa ✏️ para editarla."); return; }
+ const fila = { pn, categoria: cat || null, datos: JSON.stringify(campos) };
+ const r = fichaEditando !== null ? await _supabase.from('pins_sockets').update(fila).eq('id', fichaEditando) : await _supabase.from('pins_sockets').insert([fila]);
+ if (r.error) { alert("Error al guardar la ficha: " + r.error.message); return; }
+ const ver = await _supabase.from('pins_sockets').select('id').eq('pn_norm', norm).limit(1);
+ if (!ver.error && ver.data && !ver.data.length) alert("La ficha se guardó, pero el buscador no la encuentra. Avisa para revisar la tabla.");
+ await registrarAuditoria("FICHA", (fichaEditando !== null ? 'Editada' : 'Añadida') + ` ficha Pin & Socket: ${pn}`);
+ reiniciarFormFicha(); ejecutarBuscarFichaAdmin();
+ alert("Ficha guardada: " + pn);
+ }
+ async function borrarFicha(i) {
+ const f = fichasAdminRes[i]; if (!f || !autenticado) return;
+ if (!confirm("¿Borrar la ficha " + f.pn + "? No se puede deshacer.")) return;
+ const r = await _supabase.from('pins_sockets').delete().eq('id', f.id);
+ if (r.error) { alert("Error al borrar: " + r.error.message); return; }
+ await registrarAuditoria("FICHA", `Borrada ficha Pin & Socket: ${f.pn}`);
+ if (fichaEditando === f.id) reiniciarFormFicha();
+ ejecutarBuscarFichaAdmin();
+ }
+
  function iniciarExtras() {
  montarCalculadoras();
  montarConectoresD();
+ reiniciarFormFicha();
  mostrarAvisosAlAbrir();
  anadirLimpiar('buscador', filtrarYAgrupar); anadirLimpiar('buscador-tools', filtrarTools); anadirLimpiar('buscador-pins', buscarPinSocket);
  try { const f = document.getElementById('feed-amos'); if (f) f.value = localStorage.getItem('amos-code') || ''; } catch (e) { }
@@ -1815,6 +1917,8 @@
  else if (accion === 'borrar-feedback') eliminarFeedback(el.dataset.id);
  else if (accion === 'editar-amos') editarAmos(el.dataset.cod);
  else if (accion === 'eliminar-amos') eliminarAmos(el.dataset.cod);
+ else if (accion === 'editar-ficha') editarFicha(parseInt(el.dataset.i, 10));
+ else if (accion === 'borrar-ficha') borrarFicha(parseInt(el.dataset.i, 10));
  });
 
  window.onload = function() {
